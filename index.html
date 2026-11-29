@@ -14,6 +14,17 @@
 .fx-table td .fx-cmp{display:block;font-size:11px;color:var(--text-faint);font-weight:400}
 .fx-table tr.fx-total td{font-weight:700}
 .fx-table td.fx-hr{font-weight:600;white-space:nowrap}
+
+.grp-dd { position: relative; display: inline-block; }
+.grp-dd > summary { list-style: none; cursor: pointer; padding: 6px 28px 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; min-width: 130px; position: relative; user-select: none; }
+.grp-dd > summary::-webkit-details-marker { display: none; }
+.grp-dd > summary::after { content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--text-dim); border-bottom: 1.5px solid var(--text-dim); transform: translateY(-70%) rotate(45deg); }
+.grp-dd > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.grp-dd[open] > summary { border-color: var(--petrol); }
+.grp-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 170px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; }
+.grp-menu label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+.grp-menu label:hover { background: var(--surface-2); }
+.grp-menu input { accent-color: var(--petrol); }
 </style>
 <title>Zouk Radar</title>
 <style>
@@ -628,6 +639,17 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
             <div>
               <div class="panel-title">ASC last 8 days: spends, ROAS and changes</div>
               <div class="panel-sub">Spends (ROAS, 1-day click) for today and each of the 7 days before it, today to the hour of the latest update, with budget and bid strategy changes made in that window. Sorted by budget, highest first.</div>
+            </div>
+            <div class="control-group">
+              <span class="control-label">Group</span>
+              <details class="grp-dd" id="t3GrpDd">
+                <summary id="t3GrpSum">All groups</summary>
+                <div class="grp-menu" id="t3GrpMenu">
+                  <label><input type="checkbox" value="Pyramid" checked> Pyramid</label>
+                  <label><input type="checkbox" value="Giza" checked> Giza</label>
+                  <label><input type="checkbox" value="Others" checked> Others</label>
+                </div>
+              </details>
             </div>
           </div>
           <div class="table-scroll-body">
@@ -2196,6 +2218,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     }
     // Table 3 -- last 7 days Spend (ROAS) + changes
     var table3SortState = { key: 'budget', dir: -1 };
+    var t3GrpSel = { Pyramid: true, Giza: true, Others: true };
     function renderBudgetTable3() {
       var t3 = bv.table3; var headEl = document.getElementById('budgetTable3Head'); if (!t3 || !headEl) return;
       if (!headEl.dataset.built) {
@@ -2206,7 +2229,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       } else {
         Array.prototype.forEach.call(headEl.querySelectorAll('th[data-key^="d"]'), function(th, i) { th.firstChild.nodeValue = t3.headers[i]; });
       }
-      var filt = t3.rows.filter(function(r) { return budgetStatus === 'all' || r.status === budgetStatus; });
+      var filt = t3.rows.filter(function(r) { return (budgetStatus === 'all' || r.status === budgetStatus) && t3GrpSel[(r.grp === 'Pyramid' || r.grp === 'Giza') ? r.grp : 'Others']; });
       var val = function(r, key) { var m = /^d(\d)$/.exec(key); if (m) { var c = r.days[+m[1]]; return c ? c.s : null; } return r[key]; };
       var rows = sortRows(filt, table3SortState, val);
       var cell = function(c) { return '<td class="num">' + (c ? fmtD1(c.s, c.r) : '—') + '</td>'; };
@@ -2222,6 +2245,17 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     var budgetTable1HeadEl = document.querySelector('#budgetTable1 thead tr');
     if (budgetTable1HeadEl) enableColumnSort(budgetTable1HeadEl, table1SortState, renderBudgetTable1);
     renderBudgetTable1(); renderBudgetTable3();
+    var grpMenu = document.getElementById('t3GrpMenu');
+    if (grpMenu) {
+      var grpSum = document.getElementById('t3GrpSum');
+      grpMenu.addEventListener('change', function() {
+        var names = [];
+        grpMenu.querySelectorAll('input[type=checkbox]').forEach(function(cb) { t3GrpSel[cb.value] = cb.checked; if (cb.checked) names.push(cb.value); });
+        grpSum.textContent = names.length === 3 ? 'All groups' : (names.length === 0 ? 'None selected' : names.join(', '));
+        renderBudgetTable3();
+      });
+      document.addEventListener('click', function(e) { var dd = document.getElementById('t3GrpDd'); if (dd && dd.open && !dd.contains(e.target)) dd.open = false; });
+    }
     var statusSeg = document.getElementById('budgetStatusSeg');
     if (statusSeg) statusSeg.addEventListener('click', function(e) {
       var b = e.target.closest('button[data-status]'); if (!b) return;
