@@ -27,7 +27,10 @@
 .grp-menu input { accent-color: var(--petrol); }
 
 .sum-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 4px 0 14px; }
-.sum-wrap { overflow-x: auto; max-width: 720px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sum-pair { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.sum-col { flex: 1 1 440px; min-width: 300px; max-width: 640px; }
+.sum-ttl { font-weight: 600; color: var(--text); margin: 0 0 8px; }
+.sum-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .sum-tbl, table.sum-tbl { width: 100%; min-width: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
 .sum-tbl th { padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text-faint); text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .sum-tbl td { padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -451,7 +454,12 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
           <div class="control-group"><span class="control-label">Compare to</span><input type="date" class="daysel" id="sumCmp"></div>
           <span class="panel-sub" id="sumHrs"></span>
         </div>
-        <div class="sum-wrap"><table class="sum-tbl" id="sumTbl"><thead><tr><th></th><th class="num" id="sumHA"></th><th class="num" id="sumHB"></th><th class="num">Change</th></tr></thead><tbody id="sumBody"></tbody></table></div>
+        <div class="sum-pair">
+          <div class="sum-col"><div class="panel-sub sum-ttl">Zouk Radar</div>
+            <div class="sum-wrap"><table class="sum-tbl" id="sumTbl"><thead><tr><th></th><th class="num" id="sumHA"></th><th class="num" id="sumHB"></th><th class="num">Change</th></tr></thead><tbody id="sumBody"></tbody></table></div></div>
+          <div class="sum-col"><div class="panel-sub sum-ttl">Meta funnel</div>
+            <div class="sum-wrap"><table class="sum-tbl" id="sumTbl2"><thead><tr><th></th><th class="num" id="sumHA2"></th><th class="num" id="sumHB2"></th><th class="num">Change</th></tr></thead><tbody id="sumBody2"></tbody></table></div></div>
+        </div>
         <div class="foot-note" id="sumNote"></div>
         <div class="panel-sub" id="sumCardsHead" style="font-weight:600;color:var(--text);margin:22px 0 10px">Shared cards (latest round)</div>
         <div id="sumGrid" style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start"></div>
@@ -852,24 +860,45 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       {k:'asr',n:'Cumulative ASR',f:function(v){return v.toFixed(1)+'%';},dir:-1},{k:'lh',n:'Last hour ASR',f:function(v){return v.toFixed(1)+'%';},dir:-1},
       {k:'ses',n:'Sessions',f:function(v){return (v/1e3).toFixed(1)+'K';},dir:1},{k:'cvr',n:'Conversion rate',f:function(v){return v.toFixed(2)+'%';},dir:1},
       {k:'m1d',n:'Meta ROAS (1D)',f:function(v){return v.toFixed(2);},dir:1},{k:'roas',n:'Overall ROAS',f:function(v){return v.toFixed(2);},dir:1}];
+    function aggF(d,K){
+      var f=(fun[d]||[]).filter(function(x){return x.h<=K;}), S=function(k){return f.reduce(function(a,x){return a+(x[k]||0);},0);};
+      var sp=S('spend'),imp=S('imp'),clk=S('clk'),lpv=S('lpv'),atc=S('atc'),pu=S('pur');
+      var hs=0,hv=0,i; for(i=0;i<=K;i++){ if(by[d]&&by[d][i]){ hs+=by[d][i].meta_spend||0; hv+=by[d][i].meta_conv_value||0; } }
+      if(!f.length||!sp||!imp||!clk||!lpv||!atc||!hs) return null;
+      return {roas:hv*0.993/hs,sp:sp,imp:imp,cpm:sp/imp*1000,ctr:clk/imp*100,cpc:sp/clk,lc:clk,lpv:lpv,lp:lpv/clk*100,atc:atc,atcr:atc/lpv*100,ap:pu/atc*100,pu:pu,cvr:pu/lpv*100};
+    }
+    var rowsF=[
+      {k:'roas',n:'Meta ROAS (1D)',f:function(v){return v.toFixed(2);},dir:1},{k:'sp',n:'Spend',f:function(v){return '\u20B9'+(v/1e5).toFixed(2)+'L';},dir:0},
+      {k:'imp',n:'Impressions',f:function(v){return (v/1e5).toFixed(1)+'L';},dir:0},{k:'cpm',n:'CPM',f:function(v){return '\u20B9'+v.toFixed(1);},dir:-1},
+      {k:'ctr',n:'CTR',f:function(v){return v.toFixed(2)+'%';},dir:1},{k:'cpc',n:'CPC',f:function(v){return '\u20B9'+v.toFixed(2);},dir:-1},
+      {k:'lc',n:'Link clicks',f:function(v){return (v/1e3).toFixed(1)+'K';},dir:1},{k:'lpv',n:'Meta LPV',f:function(v){return (v/1e3).toFixed(1)+'K';},dir:1},
+      {k:'lp',n:'Meta LPV %',f:function(v){return v.toFixed(1)+'%';},dir:1},{k:'atc',n:'Meta ATC',f:function(v){return Math.round(v).toLocaleString('en-IN');},dir:1},
+      {k:'atcr',n:'Meta ATCR (LPV \u2192 ATC)',f:function(v){return v.toFixed(1)+'%';},dir:1},{k:'ap',n:'Meta ATC \u2192 purchase',f:function(v){return v.toFixed(2)+'%';},dir:1},
+      {k:'pu',n:'Meta purchases',f:function(v){return Math.round(v).toLocaleString('en-IN');},dir:1},{k:'cvr',n:'Meta CVR (LPV \u2192 purchase)',f:function(v){return v.toFixed(2)+'%';},dir:1}];
+    function fill(bodyId,rs,A,B){
+      var bd=document.getElementById(bodyId); bd.innerHTML='';
+      rs.forEach(function(r){
+        var va=A[r.k], vb=B[r.k], ch=vb?((va-vb)/vb*100):0, tr=document.createElement('tr');
+        var cls=(r.dir===0||Math.abs(ch)<0.05)?'':((ch>0)===(r.dir>0)?'g':'r');
+        tr.innerHTML='<td class="txt"><span class="dot '+cls+'"></span>'+r.n+'</td><td class="num sa">'+r.f(va)+'</td><td class="num sb">'+r.f(vb)+'</td><td class="num chg '+cls+'">'+(ch>0?'+':'')+ch.toFixed(1)+'%</td>';
+        bd.appendChild(tr);
+      });
+    }
     function dl(d){ return dayLabel(d); }
     function render(){
-      var a=dA.value, b=dB.value; body.innerHTML='';
+      var a=dA.value, b=dB.value; body.innerHTML=''; document.getElementById('sumBody2').innerHTML='';
       var ok=by[a]&&by[b];
-      document.getElementById('sumHA').textContent=a?dl(a):''; document.getElementById('sumHB').textContent=b?dl(b):'';
+      document.getElementById('sumHA').textContent=document.getElementById('sumHA2').textContent=a?dl(a):''; document.getElementById('sumHB').textContent=document.getElementById('sumHB2').textContent=b?dl(b):'';
       if(!ok){ document.getElementById('sumHrs').textContent='Pick two dates that have data.'; document.getElementById('sumNote').textContent=''; return; }
       var inprog=(a===today&&DATA.meta.last_active_hour_today<24), K=inprog?DATA.meta.last_active_hour_today-1:Math.min(maxH(a),23);
       var A=agg(a,K), B=agg(b,K);
       var partial=K<23;
       document.getElementById('sumHrs').textContent=partial?('12AM to '+hourLabel(K+1)+' on both days (same hours)'):'Full day (24 hours) on both days';
       if(!A||!B){ document.getElementById('sumHrs').textContent='No data for the selected hours.'; return; }
-      rows.forEach(function(r){
-        var va=A[r.k], vb=B[r.k], ch=vb?((va-vb)/vb*100):0, tr=document.createElement('tr');
-        var cls=Math.abs(ch)<0.05?'':((ch>0)===(r.dir>0)?'g':'r');
-        tr.innerHTML='<td class="txt"><span class="dot '+cls+'"></span>'+r.n+'</td><td class="num sa">'+r.f(va)+'</td><td class="num sb">'+r.f(vb)+'</td><td class="num chg '+cls+'">'+(ch>0?'+':'')+ch.toFixed(1)+'%</td>';
-        body.appendChild(tr);
-      });
-      document.getElementById('sumNote').textContent='Change is relative to the comparison date. Green = better, red = worse (spends and ASR lower is better). Meta ROAS uses the 1-day click window.';
+      fill('sumBody',rows,A,B);
+      var FA=aggF(a,K), FB=aggF(b,K);
+      if(FA&&FB) fill('sumBody2',rowsF,FA,FB); else document.getElementById('sumBody2').innerHTML='';
+      document.getElementById('sumNote').textContent='Change is relative to the comparison date. Green = better, red = worse (spends and ASR lower is better). Spend and impressions are neutral; lower CPM and CPC are better. Meta figures use the 1-day click window.';
     }
     var def=today&&by[today]?today:dates[dates.length-1], i0=dates.indexOf(def);
     dA.value=def; dB.value=i0>0?dates[i0-1]:def;
