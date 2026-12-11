@@ -2939,8 +2939,8 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       if(r===0) return ' <span class="dd-chg">(0%)</span>';
       return ' <span class="dd-chg '+(r>0?'g':'r')+'">('+(r>0?'+':'−')+Math.abs(r)+'%)</span>';
     }
-    function cells(t,p){var x=derive(t),y=p?derive(p):null;return cols().map(function(m){return '<td class="num">'+fmt(m,x[m.k])+(y?chg(x[m.k],y[m.k]):'')+'</td>';}).join('');}
-    function rowHtml(label,t,p,cls){return '<tr'+(cls?' class="'+cls+'"':'')+'><td class="txt">'+label+'</td>'+cells(t,p)+'</tr>';}
+    function cells(t,p,l){var x=derive(t),y=p?derive(p):null,z=l?derive(l):x;return cols().map(function(m){return '<td class="num">'+fmt(m,x[m.k])+(y?chg(z[m.k],y[m.k]):'')+'</td>';}).join('');}
+    function rowHtml(label,t,p,cls,l){return '<tr'+(cls?' class="'+cls+'"':'')+'><td class="txt">'+label+'</td>'+cells(t,p,l)+'</tr>';}
     function sumCamps(camps,d){var t=[0,0,0,0,0,0,0];camps.forEach(function(l){addT(t,sumDay(l,d));});return t;}
     function render(){
       var camps=allC.filter(function(l){return sel[l];});
@@ -2948,29 +2948,30 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       var dropped=[];for(var d2=st.from;d2<=st.to;d2=addDays(d2,1)){if(!dayOk(d2))dropped.push(d2);}
       ['ddKpis','ddDayHead','ddDayBody','ddDayFoot','ddCmpHead','ddCmpBody','ddCmpFoot'].forEach(function(id){$(id).innerHTML='';});
       var note=$('ddNote'), n=dlist.length;
-      var pS=n?addDays(dlist[0],-n):null, pE=n?addDays(dlist[0],-1):null, havePrev=n&&pS>=MIN;
-      var cmpTxt=havePrev?(' · change vs previous '+(n===1?'day':n+' days')+' ('+dl(pS)+(n===1?'':' to '+dl(pE))+'), same hours'):(n?' · no earlier data to compare':'');
+      var ld=n?dlist[n-1]:null, pd1=n?addDays(ld,-1):null, havePrev=n&&pd1>=MIN;
+      var cmpTxt=havePrev?(' · Total and campaigns: '+dl(ld)+(st.mode==='hour'?' till '+hourTxt:'')+', brackets vs '+dl(pd1)):(n?' · no earlier day to compare':'');
       $('ddScope').textContent=(st.mode==='hour'?('Hour view: 12AM to '+(LA>=24?'12AM (full day)':hourTxt)+' on every day in the range'):'Day view: full days only')+' · '+dl(st.from)+(st.from===st.to?'':' to '+dl(st.to))+' · '+campText()+cmpTxt;
       if(!camps.length){note.textContent='Select at least one campaign.';return;}
       if(!n){note.textContent='The day view shows complete days only, and the selected range has none. Pick earlier dates or switch to the hour view.';return;}
       var tot=[0,0,0,0,0,0,0], byDay=[], byC={}, ptot=havePrev?[0,0,0,0,0,0,0]:null, pC={};
       dlist.forEach(function(d){var t=[0,0,0,0,0,0,0];camps.forEach(function(l){var s=sumDay(l,d);addT(t,s);if(!byC[l])byC[l]=[0,0,0,0,0,0,0];addT(byC[l],s);});addT(tot,t);byDay.push([d,t]);});
       if(!tot[0]){note.textContent='No spend for the selected campaigns in this range.';return;}
-      if(havePrev){for(var q=pS;q<=pE;q=addDays(q,1)){camps.forEach(function(l){var s=sumDay(l,q);addT(ptot,s);if(!pC[l])pC[l]=[0,0,0,0,0,0,0];addT(pC[l],s);});}}
-      var x=derive(tot), y=ptot?derive(ptot):null;
-      $('ddKpis').innerHTML=cols().map(function(m){return '<div class="dd-k"><div class="l">'+m.n+'</div><div class="v">'+fmt(m,x[m.k])+(y?chg(x[m.k],y[m.k]):'')+'</div></div>';}).join('');
+      var ltot=[0,0,0,0,0,0,0], lC={};
+      camps.forEach(function(l){var a=sumDay(l,ld);lC[l]=a;addT(ltot,a);if(havePrev){var b=sumDay(l,pd1);pC[l]=b;addT(ptot,b);}});
+      var x=derive(ltot), y=ptot?derive(ptot):null, xl=x;
+      $('ddKpis').innerHTML=cols().map(function(m){return '<div class="dd-k"><div class="l">'+m.n+'</div><div class="v">'+fmt(m,x[m.k])+(y?chg(xl[m.k],y[m.k]):'')+'</div></div>';}).join('');
       // day by day: total on top, each day vs the day before
       $('ddDayHead').innerHTML=head('Date');
       var rows=byDay.slice().reverse().map(function(r){
         var pd=addDays(r[0],-1), pt=pd>=MIN?sumCamps(camps,pd):null;
-        var lab=dl(r[0])+(r[0]===TODAY&&!todayDone?' (till '+hourTxt+')':'');
+        var lab=dl(r[0])+(st.mode==='hour'?' (till '+hourTxt+')':'');
         return rowHtml(lab,r[1],pt);});
-      $('ddDayBody').innerHTML=rowHtml('Total',tot,ptot,'dd-total')+rows.join('');
+      $('ddDayBody').innerHTML=rowHtml('Total',ltot,ptot,'dd-total')+rows.join('');
       // campaigns: total on top, highest spend first
-      var cl=Object.keys(byC).filter(function(l){return byC[l][0]>0;}).sort(function(a,b){return byC[b][0]-byC[a][0];});
+      var cl=Object.keys(lC).filter(function(l){return lC[l][0]>0;}).sort(function(a,b){return lC[b][0]-lC[a][0];});
       $('ddCmpHead').innerHTML=head('Campaign');
-      $('ddCmpBody').innerHTML=rowHtml('Total',tot,ptot,'dd-total')+cl.map(function(l){return rowHtml(l.replace(/&/g,'&amp;').replace(/</g,'&lt;'),byC[l],havePrev?pC[l]:null);}).join('');
-      note.textContent='Brackets show the change vs the comparison period. In the day-by-day table each day is compared with the day before, and the Total row and the campaign table are compared with the previous period of the same length, over the same hours. Revenue, orders and add-to-carts use the 1-day click window. ROAS = revenue / spends, CTR = link clicks / impressions, ATCR = add-to-carts / landing page views, CVR = purchases / landing page views, AOV = revenue / orders. Orders are Meta purchases, not Shopify orders. Click + next to CVR for ATCR, # Orders and AOV. Campaigns with no spend in the range are hidden. Campaign-level hourly data starts '+dl(MIN)+'.'+(dropped.length&&st.mode==='day'?' Skipped (day not complete): '+dropped.map(dl).join(', ')+'.':'');
+      $('ddCmpBody').innerHTML=rowHtml('Total',ltot,ptot,'dd-total')+cl.map(function(l){return rowHtml(l.replace(/&/g,'&amp;').replace(/</g,'&lt;'),lC[l],havePrev?pC[l]:null);}).join('');
+      note.textContent='The tiles, the Total row and the campaign table show only the last selected day (today by default), with brackets comparing it to the day before over the same hours. The day-by-day table lists every selected day, each compared with the day before it. In Hour view every day is cut at the same hour as the latest Radar update, so a past day is not its full day and will not match the full-day figure in Ads Manager. Figures are as of the latest Radar update, and Meta restates a finished day slightly afterwards (10 Dec settled about 0.4% higher on spend and 0.9% higher on revenue than the end-of-day export). Revenue, orders and add-to-carts use the 1-day click window. ROAS = revenue / spends, CTR = link clicks / impressions, ATCR = add-to-carts / landing page views, CVR = purchases / landing page views, AOV = revenue / orders. Orders are Meta purchases, not Shopify orders. Click + next to CVR for ATCR, # Orders and AOV. Campaigns with no spend in the range are hidden. Campaign-level hourly data starts '+dl(MIN)+'.'+(dropped.length&&st.mode==='day'?' Skipped (day not complete): '+dropped.map(dl).join(', ')+'.':'');
     }
     document.getElementById('tab-metadd').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dd-plus');if(b){st.more=!st.more;render();}});
     drawCal(); render();
