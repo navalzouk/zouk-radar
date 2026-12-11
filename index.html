@@ -737,6 +737,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
           .dd-chg.g { color:var(--moss); } .dd-chg.r { color:var(--clay); }
           .dd-k .v .dd-chg { font-size:12px; }
           #tab-metadd .sum-tbl tr.dd-total td { font-weight:700; background:var(--surface-2); border-bottom:1px solid var(--border); }
+          #tab-metadd th.dd-sort { cursor:pointer; user-select:none; } #tab-metadd th.dd-sort:hover { color:var(--text); }
           .dd-plus { margin-left:5px; width:18px; height:18px; line-height:1; padding:0; border:1px solid var(--border); border-radius:5px; background:var(--surface-2); color:var(--text); font-size:13px; font-weight:700; cursor:pointer; vertical-align:middle; }
           .dd-plus:hover { background:var(--petrol-dim); }
           .dd-tbl-ttl { font-weight:600; color:var(--text); margin:6px 0 8px; font-size:13px; }
@@ -2873,7 +2874,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     }
     function fmt(m,v){return v===null||v===undefined?'—':m.f(v);}
     // ---- state ----
-    var st={from:null,to:null,mode:'hour',pick:null};
+    var st={from:null,to:null,mode:'hour',pick:null,csort:{k:'sp',d:-1},dsort:{k:'date',d:-1}};
     var d1=addDays(MAX,-1); st.from=d1<MIN?MIN:d1; st.to=MAX; st.more=false;
     // ---- campaign multi-select ----
     var list=$('ddCampList');
@@ -2930,9 +2931,10 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     var EXTRA=[M[5],M[8],M[7]]; // ATCR, # Orders, AOV
     var TILES=CORE.concat(EXTRA);
     function cols(){return st.more?CORE.concat(EXTRA):CORE;}
-    function head(first){return '<tr><th>'+first+'</th>'+cols().map(function(m){
+    function arrow(ss,k){return ss.k===k?(ss.d<0?' \u25BC':' \u25B2'):'';}
+    function head(first,ss,fk){return '<tr><th class="dd-sort" data-k="'+fk+'" title="Click to sort">'+first+arrow(ss,fk)+'</th>'+cols().map(function(m){
       var b=m.k==='cvr'?' <button type="button" class="dd-plus" aria-label="'+(st.more?'Hide':'Show')+' ATCR, orders and AOV" title="'+(st.more?'Hide':'Show')+' ATCR, # Orders, AOV">'+(st.more?'−':'+')+'</button>':'';
-      return '<th class="num">'+m.n+b+'</th>';}).join('')+'</tr>';}
+      return '<th class="num dd-sort" data-k="'+m.k+'" title="Click to sort">'+m.n+arrow(ss,m.k)+b+'</th>';}).join('')+'</tr>';}
     function chg(cur,prev){
       if(cur===null||cur===undefined||prev===null||prev===undefined||!prev) return '';
       var p=(cur-prev)/Math.abs(prev)*100, r=Math.abs(p)>=10?Math.round(p):Math.round(p*10)/10;
@@ -2961,19 +2963,22 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       var x=derive(ltot), y=ptot?derive(ptot):null, xl=x;
       $('ddKpis').innerHTML=cols().map(function(m){return '<div class="dd-k"><div class="l">'+m.n+'</div><div class="v">'+fmt(m,x[m.k])+(y?chg(xl[m.k],y[m.k]):'')+'</div></div>';}).join('');
       // day by day: total on top, each day vs the day before
-      $('ddDayHead').innerHTML=head('Date');
-      var rows=byDay.slice().reverse().map(function(r){
+      $('ddDayHead').innerHTML=head('Date',st.dsort,'date');
+      var dk=st.dsort.k, dd_=st.dsort.d;
+      var dsorted=byDay.slice().sort(function(a,b){if(dk==='date')return dd_*(a[0]<b[0]?-1:a[0]>b[0]?1:0);var va=derive(a[1])[dk],vb=derive(b[1])[dk];if(va===null||va===undefined)return 1;if(vb===null||vb===undefined)return -1;return dd_*(va-vb);});
+      var rows=dsorted.map(function(r){
         var pd=addDays(r[0],-1), pt=pd>=MIN?sumCamps(camps,pd):null;
         var lab=dl(r[0])+(st.mode==='hour'?' (till '+hourTxt+')':'');
         return rowHtml(lab,r[1],pt);});
       $('ddDayBody').innerHTML=rowHtml('Total',ltot,ptot,'dd-total')+rows.join('');
       // campaigns: total on top, highest spend first
-      var cl=Object.keys(lC).filter(function(l){return lC[l][0]>0;}).sort(function(a,b){return lC[b][0]-lC[a][0];});
-      $('ddCmpHead').innerHTML=head('Campaign');
+      var ck=st.csort.k, cdir=st.csort.d;
+      var cl=Object.keys(lC).filter(function(l){return lC[l][0]>0;}).sort(function(a,b){if(ck==='name')return cdir*(a.toLowerCase()<b.toLowerCase()?-1:1);var va=derive(lC[a])[ck],vb=derive(lC[b])[ck];if(va===null||va===undefined)return 1;if(vb===null||vb===undefined)return -1;return cdir*(va-vb)||(lC[b][0]-lC[a][0]);});
+      $('ddCmpHead').innerHTML=head('Campaign',st.csort,'name');
       $('ddCmpBody').innerHTML=rowHtml('Total',ltot,ptot,'dd-total')+cl.map(function(l){return rowHtml(l.replace(/&/g,'&amp;').replace(/</g,'&lt;'),lC[l],havePrev?pC[l]:null);}).join('');
       note.textContent='The tiles, the Total row and the campaign table show only the last selected day (today by default), with brackets comparing it to the day before over the same hours. The day-by-day table lists every selected day, each compared with the day before it. In Hour view every day is cut at the same hour as the latest Radar update, so a past day is not its full day and will not match the full-day figure in Ads Manager. Figures are as of the latest Radar update, and Meta restates a finished day slightly afterwards (10 Dec settled about 0.4% higher on spend and 0.9% higher on revenue than the end-of-day export). Revenue, orders and add-to-carts use the 1-day click window. ROAS = revenue / spends, CTR = link clicks / impressions, ATCR = add-to-carts / landing page views, CVR = purchases / landing page views, AOV = revenue / orders. Orders are Meta purchases, not Shopify orders. Click + next to CVR for ATCR, # Orders and AOV. Campaigns with no spend in the range are hidden. Campaign-level hourly data starts '+dl(MIN)+'.'+(dropped.length&&st.mode==='day'?' Skipped (day not complete): '+dropped.map(dl).join(', ')+'.':'');
     }
-    document.getElementById('tab-metadd').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dd-plus');if(b){st.more=!st.more;render();}});
+    document.getElementById('tab-metadd').addEventListener('click',function(e){var t=e.target;if(!t.closest)return;if(t.closest('.dd-plus')){st.more=!st.more;render();return;}var th=t.closest('th.dd-sort');if(!th)return;var k=th.getAttribute('data-k'),isDay=!!th.closest('#ddDayHead'),ss=isDay?st.dsort:st.csort;if(ss.k===k){ss.d=-ss.d;}else{ss.k=k;ss.d=(k==='name')?1:-1;}render();});
     drawCal(); render();
   }catch(e){if(window.console)console.error('metadd',e)}
 })();
