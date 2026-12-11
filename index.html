@@ -2860,9 +2860,9 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     function num(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:0});}
     var M=[
       {k:'roas',n:'ROAS',f:function(v){return v.toFixed(2);}},
-      {k:'sp',n:'Spends',f:function(v){return inr(v);}},
-      {k:'rev',n:'Revenue',f:function(v){return inr(v);}},
-      {k:'cpm',n:'CPM',f:function(v){return inr(v,1);}},
+      {k:'sp',n:'Spends',f:function(v){return inr(v/1000,1)+'k';}},
+      {k:'rev',n:'Revenue',f:function(v){return inr(v/1000,1)+'k';}},
+      {k:'cpm',n:'CPM',f:function(v){return inr(v);}},
       {k:'ctr',n:'CTR',f:function(v){return v.toFixed(2)+'%';}},
       {k:'atcr',n:'ATCR',f:function(v){return v.toFixed(1)+'%';}},
       {k:'cvr',n:'CVR',f:function(v){return v.toFixed(2)+'%';}},
