@@ -733,6 +733,12 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
           .dd-k { padding:14px 16px 12px; box-shadow:1px 1px 0 0 var(--border); }
           .dd-k .l { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); font-weight:600; margin-bottom:6px; }
           .dd-k .v { font-size:22px; font-weight:600; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+          .dd-chg { font-size:10.5px; font-weight:600; margin-left:3px; white-space:nowrap; color:var(--text-faint); }
+          .dd-chg.g { color:var(--moss); } .dd-chg.r { color:var(--clay); }
+          .dd-k .v .dd-chg { font-size:12px; }
+          #tab-metadd .sum-tbl tr.dd-total td { font-weight:700; background:var(--surface-2); border-bottom:1px solid var(--border); }
+          .dd-plus { margin-left:5px; width:18px; height:18px; line-height:1; padding:0; border:1px solid var(--border); border-radius:5px; background:var(--surface-2); color:var(--text); font-size:13px; font-weight:700; cursor:pointer; vertical-align:middle; }
+          .dd-plus:hover { background:var(--petrol-dim); }
           .dd-tbl-ttl { font-weight:600; color:var(--text); margin:6px 0 8px; font-size:13px; }
           #tab-metadd .sum-tbl tfoot td { font-weight:700; border-top:1px solid var(--border); background:var(--surface-2); }
           #tab-metadd .sum-tbl td.txt { max-width:340px; overflow:hidden; text-overflow:ellipsis; }
@@ -2868,7 +2874,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     function fmt(m,v){return v===null||v===undefined?'—':m.f(v);}
     // ---- state ----
     var st={from:null,to:null,mode:'hour',pick:null};
-    var d7=addDays(MAX,-6); st.from=d7<MIN?MIN:d7; st.to=MAX;
+    var d1=addDays(MAX,-1); st.from=d1<MIN?MIN:d1; st.to=MAX; st.more=false;
     // ---- campaign multi-select ----
     var list=$('ddCampList');
     allC.forEach(function(l){var lb=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.value=l;lb.appendChild(cb);lb.appendChild(document.createTextNode(l));lb.setAttribute('data-n',l.toLowerCase());list.appendChild(lb);});
@@ -2920,33 +2926,53 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     function cut(){ return st.mode==='hour' ? K : 23; }
     function sumDay(l,d){var t=[0,0,0,0,0,0,0],rr=(DD.c[l]||{})[d];if(!rr)return t;var k=cut();rr.forEach(function(r){if(r[0]<=k){for(var j=0;j<7;j++)t[j]+=r[j+1];}});return t;}
     function addT(a,b){for(var j=0;j<7;j++)a[j]+=b[j];return a;}
-    function head(cols,first){return '<tr><th>'+first+'</th>'+cols.map(function(m){return '<th class="num">'+m.n+'</th>';}).join('')+'</tr>';}
-    var ORDER=[M[1],M[2],M[0],M[8],M[7],M[3],M[4],M[5],M[6]]; // Spends, Revenue, ROAS, Orders, AOV, CPM, CTR, ATCR, CVR
-    function rowHtml(label,t,tag){var x=derive(t);return '<tr><td class="txt">'+label+'</td>'+ORDER.map(function(m){return '<td class="num">'+fmt(m,x[m.k])+'</td>';}).join('')+'</tr>';}
+    var CORE=[M[1],M[2],M[0],M[3],M[4],M[6]]; // Spends, Revenue, ROAS, CPM, CTR, CVR
+    var EXTRA=[M[5],M[8],M[7]]; // ATCR, # Orders, AOV
+    var TILES=CORE.concat(EXTRA);
+    function cols(){return st.more?CORE.concat(EXTRA):CORE;}
+    function head(first){return '<tr><th>'+first+'</th>'+cols().map(function(m){
+      var b=m.k==='cvr'?' <button type="button" class="dd-plus" aria-label="'+(st.more?'Hide':'Show')+' ATCR, orders and AOV" title="'+(st.more?'Hide':'Show')+' ATCR, # Orders, AOV">'+(st.more?'−':'+')+'</button>':'';
+      return '<th class="num">'+m.n+b+'</th>';}).join('')+'</tr>';}
+    function chg(cur,prev){
+      if(cur===null||cur===undefined||prev===null||prev===undefined||!prev) return '';
+      var p=(cur-prev)/Math.abs(prev)*100, r=Math.abs(p)>=10?Math.round(p):Math.round(p*10)/10;
+      if(r===0) return ' <span class="dd-chg">(0%)</span>';
+      return ' <span class="dd-chg '+(r>0?'g':'r')+'">('+(r>0?'+':'−')+Math.abs(r)+'%)</span>';
+    }
+    function cells(t,p){var x=derive(t),y=p?derive(p):null;return cols().map(function(m){return '<td class="num">'+fmt(m,x[m.k])+(y?chg(x[m.k],y[m.k]):'')+'</td>';}).join('');}
+    function rowHtml(label,t,p,cls){return '<tr'+(cls?' class="'+cls+'"':'')+'><td class="txt">'+label+'</td>'+cells(t,p)+'</tr>';}
+    function sumCamps(camps,d){var t=[0,0,0,0,0,0,0];camps.forEach(function(l){addT(t,sumDay(l,d));});return t;}
     function render(){
       var camps=allC.filter(function(l){return sel[l];});
       var dlist=[];for(var d=st.from;d<=st.to;d=addDays(d,1)){if(dayOk(d))dlist.push(d);}
       var dropped=[];for(var d2=st.from;d2<=st.to;d2=addDays(d2,1)){if(!dayOk(d2))dropped.push(d2);}
-      var scope=(st.mode==='hour'?('Hour view: 12AM to '+(LA>=24?'12AM (full day)':hourTxt)+' on every day in the range, so today and earlier days are compared over the same hours'):'Day view: full days only')+' · '+dl(st.from)+(st.from===st.to?'':' to '+dl(st.to))+' · '+campText();
-      $('ddScope').textContent=scope;
       ['ddKpis','ddDayHead','ddDayBody','ddDayFoot','ddCmpHead','ddCmpBody','ddCmpFoot'].forEach(function(id){$(id).innerHTML='';});
-      var note=$('ddNote');
+      var note=$('ddNote'), n=dlist.length;
+      var pS=n?addDays(dlist[0],-n):null, pE=n?addDays(dlist[0],-1):null, havePrev=n&&pS>=MIN;
+      var cmpTxt=havePrev?(' · change vs previous '+(n===1?'day':n+' days')+' ('+dl(pS)+(n===1?'':' to '+dl(pE))+'), same hours'):(n?' · no earlier data to compare':'');
+      $('ddScope').textContent=(st.mode==='hour'?('Hour view: 12AM to '+(LA>=24?'12AM (full day)':hourTxt)+' on every day in the range'):'Day view: full days only')+' · '+dl(st.from)+(st.from===st.to?'':' to '+dl(st.to))+' · '+campText()+cmpTxt;
       if(!camps.length){note.textContent='Select at least one campaign.';return;}
-      if(!dlist.length){note.textContent='The day view shows complete days only, and the selected range has none. Pick earlier dates or switch to the hour view.';return;}
-      var tot=[0,0,0,0,0,0,0], byDay=[], byC={};
+      if(!n){note.textContent='The day view shows complete days only, and the selected range has none. Pick earlier dates or switch to the hour view.';return;}
+      var tot=[0,0,0,0,0,0,0], byDay=[], byC={}, ptot=havePrev?[0,0,0,0,0,0,0]:null, pC={};
       dlist.forEach(function(d){var t=[0,0,0,0,0,0,0];camps.forEach(function(l){var s=sumDay(l,d);addT(t,s);if(!byC[l])byC[l]=[0,0,0,0,0,0,0];addT(byC[l],s);});addT(tot,t);byDay.push([d,t]);});
       if(!tot[0]){note.textContent='No spend for the selected campaigns in this range.';return;}
-      var x=derive(tot);
-      $('ddKpis').innerHTML=M.map(function(m){return '<div class="dd-k"><div class="l">'+m.n+'</div><div class="v">'+fmt(m,x[m.k])+'</div></div>';}).join('');
-      $('ddDayHead').innerHTML=head(ORDER,'Date');
-      $('ddDayBody').innerHTML=byDay.slice().reverse().map(function(r){var lab=dl(r[0])+(r[0]===TODAY&&!todayDone?' (till '+hourTxt+')':'');return rowHtml(lab,r[1]);}).join('');
-      var ft=rowHtml('Total',tot); $('ddDayFoot').innerHTML=ft;
+      if(havePrev){for(var q=pS;q<=pE;q=addDays(q,1)){camps.forEach(function(l){var s=sumDay(l,q);addT(ptot,s);if(!pC[l])pC[l]=[0,0,0,0,0,0,0];addT(pC[l],s);});}}
+      var x=derive(tot), y=ptot?derive(ptot):null;
+      $('ddKpis').innerHTML=cols().map(function(m){return '<div class="dd-k"><div class="l">'+m.n+'</div><div class="v">'+fmt(m,x[m.k])+(y?chg(x[m.k],y[m.k]):'')+'</div></div>';}).join('');
+      // day by day: total on top, each day vs the day before
+      $('ddDayHead').innerHTML=head('Date');
+      var rows=byDay.slice().reverse().map(function(r){
+        var pd=addDays(r[0],-1), pt=pd>=MIN?sumCamps(camps,pd):null;
+        var lab=dl(r[0])+(r[0]===TODAY&&!todayDone?' (till '+hourTxt+')':'');
+        return rowHtml(lab,r[1],pt);});
+      $('ddDayBody').innerHTML=rowHtml('Total',tot,ptot,'dd-total')+rows.join('');
+      // campaigns: total on top, highest spend first
       var cl=Object.keys(byC).filter(function(l){return byC[l][0]>0;}).sort(function(a,b){return byC[b][0]-byC[a][0];});
-      $('ddCmpHead').innerHTML=head(ORDER,'Campaign');
-      $('ddCmpBody').innerHTML=cl.map(function(l){return rowHtml(l.replace(/&/g,'&amp;').replace(/</g,'&lt;'),byC[l]);}).join('');
-      $('ddCmpFoot').innerHTML=rowHtml('Total',tot);
-      note.textContent='Revenue, orders and add-to-carts use the 1-day click window. ROAS = revenue / spends, CTR = link clicks / impressions, ATCR = add-to-carts / landing page views, CVR = purchases / landing page views, AOV = revenue / orders. Orders are Meta purchases, not Shopify orders. Campaign names match the ASC filters; campaigns with no spend in the range are hidden from the campaign table. Campaign-level hourly data starts '+dl(MIN)+'.'+(dropped.length&&st.mode==='day'?' Skipped (day not complete): '+dropped.map(dl).join(', ')+'.':'');
+      $('ddCmpHead').innerHTML=head('Campaign');
+      $('ddCmpBody').innerHTML=rowHtml('Total',tot,ptot,'dd-total')+cl.map(function(l){return rowHtml(l.replace(/&/g,'&amp;').replace(/</g,'&lt;'),byC[l],havePrev?pC[l]:null);}).join('');
+      note.textContent='Brackets show the change vs the comparison period. In the day-by-day table each day is compared with the day before, and the Total row and the campaign table are compared with the previous period of the same length, over the same hours. Revenue, orders and add-to-carts use the 1-day click window. ROAS = revenue / spends, CTR = link clicks / impressions, ATCR = add-to-carts / landing page views, CVR = purchases / landing page views, AOV = revenue / orders. Orders are Meta purchases, not Shopify orders. Click + next to CVR for ATCR, # Orders and AOV. Campaigns with no spend in the range are hidden. Campaign-level hourly data starts '+dl(MIN)+'.'+(dropped.length&&st.mode==='day'?' Skipped (day not complete): '+dropped.map(dl).join(', ')+'.':'');
     }
+    document.getElementById('tab-metadd').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dd-plus');if(b){st.more=!st.more;render();}});
     drawCal(); render();
   }catch(e){if(window.console)console.error('metadd',e)}
 })();
