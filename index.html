@@ -648,6 +648,16 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
                 <button type="button" data-status="paused">Paused</button>
                 <button type="button" data-status="all">All</button>
               </div>
+              <span class="control-label" style="margin-left:14px;">Group</span>
+              <details class="grp-dd" id="t1GrpDd">
+                <summary id="t1GrpSum">All groups</summary>
+                <div class="grp-menu" id="t1GrpMenu">
+                  <label><input type="checkbox" value="Pyramid" checked> Pyramid</label>
+                  <label><input type="checkbox" value="Giza" checked> Giza</label>
+                  <label><input type="checkbox" value="Prism" checked> Prism</label>
+                  <label><input type="checkbox" value="Others" checked> Others</label>
+                </div>
+              </details>
             </div>
           </div>
           <div class="table-scroll-body">
@@ -696,6 +706,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
                 <div class="grp-menu" id="t3GrpMenu">
                   <label><input type="checkbox" value="Pyramid" checked> Pyramid</label>
                   <label><input type="checkbox" value="Giza" checked> Giza</label>
+                  <label><input type="checkbox" value="Prism" checked> Prism</label>
                   <label><input type="checkbox" value="Others" checked> Others</label>
                 </div>
               </details>
@@ -2412,8 +2423,12 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     // Table 1 -- one row per ASC, no filter
     var table1SortState = { key: 'budget', dir: -1 };
     var budgetStatus = 'live';
+    var t1GrpSel = { Pyramid: true, Giza: true, Prism: true, Others: true };
+    var t1GrpOf = {};
+    ((bv.table3 && bv.table3.rows) || []).forEach(function(r) { t1GrpOf[r.label] = r.grp; });
+    function t1GrpKey(r) { var g = t1GrpOf[r.label]; return (g === 'Pyramid' || g === 'Giza' || g === 'Prism') ? g : 'Others'; }
     function renderBudgetTable1() {
-      var filtered = bv.table1.filter(function(r) { return budgetStatus === 'all' || r.status === budgetStatus; });
+      var filtered = bv.table1.filter(function(r) { return (budgetStatus === 'all' || r.status === budgetStatus) && t1GrpSel[t1GrpKey(r)]; });
       var rows = sortRows(filtered, table1SortState, function(r, key) { return r[key]; });
       var tot = { budget: 0, l3d_spend: 0, l3d_rev: 0, l7d_spend: 0, l7d_rev: 0, d1_spend: 0, d1_rev: 0 };
       filtered.forEach(function(r) { Object.keys(tot).forEach(function(k) { tot[k] += (r[k] || 0); }); });
@@ -2442,7 +2457,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
     }
     // Table 3 -- last 7 days Spend (ROAS) + changes
     var table3SortState = { key: 'budget', dir: -1 };
-    var t3GrpSel = { Pyramid: true, Giza: true, Others: true };
+    var t3GrpSel = { Pyramid: true, Giza: true, Prism: true, Others: true };
     function renderBudgetTable3() {
       var t3 = bv.table3; var headEl = document.getElementById('budgetTable3Head'); if (!t3 || !headEl) return;
       if (!headEl.dataset.built) {
@@ -2453,7 +2468,7 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       } else {
         Array.prototype.forEach.call(headEl.querySelectorAll('th[data-key^="d"]'), function(th, i) { th.firstChild.nodeValue = t3.headers[i]; });
       }
-      var filt = t3.rows.filter(function(r) { return (budgetStatus === 'all' || r.status === budgetStatus) && t3GrpSel[(r.grp === 'Pyramid' || r.grp === 'Giza') ? r.grp : 'Others']; });
+      var filt = t3.rows.filter(function(r) { return (budgetStatus === 'all' || r.status === budgetStatus) && t3GrpSel[(r.grp === 'Pyramid' || r.grp === 'Giza' || r.grp === 'Prism') ? r.grp : 'Others']; });
       var val = function(r, key) { var m = /^d(\d)$/.exec(key); if (m) { var c = r.days[+m[1]]; return c ? c.s : null; } return r[key]; };
       var rows = sortRows(filt, table3SortState, val);
       var cell = function(c) { return '<td class="num">' + (c ? fmtD1(c.s, c.r) : '—') + '</td>'; };
@@ -2475,10 +2490,21 @@ tbody tr.table-summary-row td { font-weight: 700; background: var(--surface-2); 
       grpMenu.addEventListener('change', function() {
         var names = [];
         grpMenu.querySelectorAll('input[type=checkbox]').forEach(function(cb) { t3GrpSel[cb.value] = cb.checked; if (cb.checked) names.push(cb.value); });
-        grpSum.textContent = names.length === 3 ? 'All groups' : (names.length === 0 ? 'None selected' : names.join(', '));
+        grpSum.textContent = names.length === 4 ? 'All groups' : (names.length === 0 ? 'None selected' : names.join(', '));
         renderBudgetTable3();
       });
       document.addEventListener('click', function(e) { var dd = document.getElementById('t3GrpDd'); if (dd && dd.open && !dd.contains(e.target)) dd.open = false; });
+    }
+    var grpMenu1 = document.getElementById('t1GrpMenu');
+    if (grpMenu1) {
+      var grpSum1 = document.getElementById('t1GrpSum');
+      grpMenu1.addEventListener('change', function() {
+        var names = [];
+        grpMenu1.querySelectorAll('input[type=checkbox]').forEach(function(cb) { t1GrpSel[cb.value] = cb.checked; if (cb.checked) names.push(cb.value); });
+        grpSum1.textContent = names.length === 4 ? 'All groups' : (names.length === 0 ? 'None selected' : names.join(', '));
+        renderBudgetTable1();
+      });
+      document.addEventListener('click', function(e) { var dd = document.getElementById('t1GrpDd'); if (dd && dd.open && !dd.contains(e.target)) dd.open = false; });
     }
     var statusSeg = document.getElementById('budgetStatusSeg');
     if (statusSeg) statusSeg.addEventListener('click', function(e) {
